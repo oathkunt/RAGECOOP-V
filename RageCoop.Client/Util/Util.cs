@@ -59,6 +59,11 @@ namespace RageCoop.Client
             {
                 _steeringAngleOffset = *(int*)(address + 6) + 8;
             }
+            if (_steeringAngleOffset == 0)
+            {
+                // Enhanced (and future Legacy builds): reuse the offset ScriptHookVDotNet already resolved.
+                _steeringAngleOffset = SHVDN.NativeMemory.Vehicle.SteeringAngleOffset;
+            }
 
         }
 
