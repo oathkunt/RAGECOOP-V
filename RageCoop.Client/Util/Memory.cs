@@ -85,9 +85,9 @@ namespace RageCoop.Client
                 SetShvdnSelectionWheels(true);
                 return;
             }
-            VignettingPatch.Install();
-            VignettingCallPatch.Install();
-            TimeScalePatch.Install();
+            VignettingPatch?.Install();
+            VignettingCallPatch?.Install();
+            TimeScalePatch?.Install();
         }
         public static void RestorePatches()
         {
@@ -96,14 +96,28 @@ namespace RageCoop.Client
                 SetShvdnSelectionWheels(false);
                 return;
             }
-            VignettingPatch.Uninstall();
-            VignettingCallPatch.Uninstall();
-            TimeScalePatch.Uninstall();
+            VignettingPatch?.Uninstall();
+            VignettingCallPatch?.Uninstall();
+            TimeScalePatch?.Uninstall();
         }
         // Game.UseMpSelectionWheels only exists in ScriptHookVDotNet Enhanced; keeping the call in its own
         // non-inlined method means the JIT never resolves it on Legacy ScriptHookVDotNet builds that lack it.
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private static void SetShvdnSelectionWheels(bool enable) => Game.UseMpSelectionWheels(enable);
+        private static void SetShvdnSelectionWheels(bool enable)
+        {
+            try
+            {
+                UseMpSelectionWheels(enable);
+            }
+            catch (MissingMethodException)
+            {
+                // Legacy ScriptHookVDotNet without the API and no Legacy pattern match: skip the cosmetic patch.
+                _useShvdnWheelPatch = false;
+                VignettingPatch = VignettingCallPatch = TimeScalePatch = null;
+            }
+        }
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void UseMpSelectionWheels(bool enable) => Game.UseMpSelectionWheels(enable);
         #region PATCHES
         #endregion
         #region OFFSET-CONST
