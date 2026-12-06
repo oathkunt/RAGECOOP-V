@@ -52,7 +52,7 @@ namespace RageCoop.Client
             }
             // Weapon/radio wheel slow-mo patch
             // Thanks @CamxxCore, https://github.com/CamxxCore/GTAVWeaponWheelMod
-            var result = NativeMemory.FindPattern("\x38\x51\x64\x74\x19", "xxxxx");
+            var result = MemScanner.FindPatternNaive("\x38\x51\x64\x74\x19", "xxxxx");
             if (result == null)
             {
                 // Fall back to the ScriptHookVDotNet patch instead of failing to connect.
@@ -82,7 +82,7 @@ namespace RageCoop.Client
         {
             if (_useShvdnWheelPatch)
             {
-                Game.UseMpSelectionWheels(true);
+                SetShvdnSelectionWheels(true);
                 return;
             }
             VignettingPatch.Install();
@@ -93,13 +93,17 @@ namespace RageCoop.Client
         {
             if (_useShvdnWheelPatch)
             {
-                Game.UseMpSelectionWheels(false);
+                SetShvdnSelectionWheels(false);
                 return;
             }
             VignettingPatch.Uninstall();
             VignettingCallPatch.Uninstall();
             TimeScalePatch.Uninstall();
         }
+        // Game.UseMpSelectionWheels only exists in ScriptHookVDotNet Enhanced; keeping the call in its own
+        // non-inlined method means the JIT never resolves it on Legacy ScriptHookVDotNet builds that lack it.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void SetShvdnSelectionWheels(bool enable) => Game.UseMpSelectionWheels(enable);
         #region PATCHES
         #endregion
         #region OFFSET-CONST
@@ -131,7 +135,7 @@ namespace RageCoop.Client
             var foundOffsets = new List<int>(100);
             for (int i = 0; i <= range; i++)
             {
-                var val = NativeMemory.ReadFloat(start + i);
+                var val = MemDataMarshal.ReadFloat(start + i);
                 if (Math.Abs(val - toSearch) < tolerance)
                 {
                     foundOffsets.Add(i);
