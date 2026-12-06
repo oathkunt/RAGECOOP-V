@@ -36,12 +36,29 @@ namespace RageCoop.Client
         public static MemPatch VignettingPatch;
         public static MemPatch VignettingCallPatch;
         public static MemPatch TimeScalePatch;
+        /// <summary>
+        /// True when running in GTA V Enhanced (GTA5_Enhanced.exe) under ScriptHookVDotNet Enhanced.
+        /// </summary>
+        public static readonly bool IsEnhanced = DetectEnhanced();
+        private static bool _useShvdnWheelPatch;
         static Memory()
         {
+            if (IsEnhanced)
+            {
+                // The Legacy byte pattern below does not exist in Enhanced. ScriptHookVDotNet Enhanced
+                // ships the same weapon/radio wheel patch (no slow-mo, no vignette) for both editions.
+                _useShvdnWheelPatch = true;
+                return;
+            }
             // Weapon/radio wheel slow-mo patch
             // Thanks @CamxxCore, https://github.com/CamxxCore/GTAVWeaponWheelMod
             var result = NativeMemory.FindPattern("\x38\x51\x64\x74\x19", "xxxxx");
-            if (result == null) { throw new NotSupportedException("Can't find memory pattern to patch weapon/radio slow-mo"); }
+            if (result == null)
+            {
+                // Fall back to the ScriptHookVDotNet patch instead of failing to connect.
+                _useShvdnWheelPatch = true;
+                return;
+            }
             var address = result + 26;
             address = address + *(int*)address + 4u;
             VignettingPatch = new MemPatch(address, new byte[] { RET, 0x90, 0x90, 0x90, 0x90 });
@@ -49,14 +66,36 @@ namespace RageCoop.Client
             TimeScalePatch = new MemPatch(result + 34, new byte[] { XOR_32_64, 0xD2 });
 
         }
+        private static bool DetectEnhanced()
+        {
+            try
+            {
+                return string.Equals(System.Diagnostics.Process.GetCurrentProcess().MainModule.ModuleName,
+                    "GTA5_Enhanced.exe", StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                return (int)Game.Version >= 1001; // Enhanced builds start at 1001 in ScriptHookVDotNet's GameVersion enum
+            }
+        }
         public static void ApplyPatches()
         {
+            if (_useShvdnWheelPatch)
+            {
+                Game.UseMpSelectionWheels(true);
+                return;
+            }
             VignettingPatch.Install();
             VignettingCallPatch.Install();
             TimeScalePatch.Install();
         }
         public static void RestorePatches()
         {
+            if (_useShvdnWheelPatch)
+            {
+                Game.UseMpSelectionWheels(false);
+                return;
+            }
             VignettingPatch.Uninstall();
             VignettingCallPatch.Uninstall();
             TimeScalePatch.Uninstall();
@@ -75,7 +114,8 @@ namespace RageCoop.Client
         public static Vector3 ReadPosition(this Entity e) => ReadVector3(e.MemoryAddress + PositionOffset);
         public static Quaternion ReadQuaternion(this Entity e) => Quaternion.RotationMatrix(e.Matrix);
         public static Vector3 ReadRotation(this Entity e) => e.ReadQuaternion().ToEulerDegrees();
-        public static Vector3 ReadVelocity(this Ped e) => ReadVector3(e.MemoryAddress + VelocityOffset);
+        // The ped velocity field offset is only verified on Legacy; Enhanced reads it through the native.
+        public static Vector3 ReadVelocity(this Ped e) => IsEnhanced ? e.Velocity : ReadVector3(e.MemoryAddress + VelocityOffset);
         public static Vector3 ReadVector3(IntPtr address)
         {
             float* ptr = (float*)address.ToPointer();

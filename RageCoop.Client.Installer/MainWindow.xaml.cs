@@ -30,7 +30,7 @@ namespace RageCoop.Client.Installer
         {
             var od = new OpenFileDialog()
             {
-                Filter = "GTA 5 executable |GTA5.exe;PlayGTAV.exe",
+                Filter = "GTA 5 executable |GTA5.exe;PlayGTAV.exe;GTA5_Enhanced.exe",
                 Title = "Select you GTAV executable"
             };
             if (od.ShowDialog() ?? false == true)
